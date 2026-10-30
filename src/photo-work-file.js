@@ -33,6 +33,31 @@ function safeFileName(value) {
   return String(value || "写真整理").replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_").trim() || "写真整理";
 }
 
+function localDateStamp(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+export function projectNameFromSourceFile(fileName) {
+  const baseName = String(fileName || "")
+    .replace(/\.[^.]+$/, "")
+    .replace(/^\d{6,8}(?:確定版)?[_\s-]*/u, "")
+    .replace(/[_\s-]*(?:資産リスト|健全度判定表|点検表).*$/u, "")
+    .trim();
+  return baseName || "写真整理";
+}
+
+export function defaultWorkName(fileName, date = new Date()) {
+  return `${localDateStamp(date)}_${projectNameFromSourceFile(fileName)}`;
+}
+
+export function workFileName(name) {
+  return `${safeFileName(name || "写真整理")}_作業引継ぎ.json`;
+}
+
 export async function createPhotoWorkFile({ name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId }) {
   const photoMetadata = photos.map(({ file, ...photo }) => ({ ...photo, fileName: file?.name || "" }));
   const payload = {
@@ -49,7 +74,7 @@ export async function createPhotoWorkFile({ name, assets, photos, healthWorkbook
   };
   return {
     blob: new Blob([JSON.stringify(payload)], { type: "application/json" }),
-    fileName: `${safeFileName(name || "写真整理")}_作業ファイル.json`,
+    fileName: workFileName(name),
   };
 }
 

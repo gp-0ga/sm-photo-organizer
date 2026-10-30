@@ -8,8 +8,8 @@ import { albumEntries, createPhotoAlbum, inspectPhotoAlbumTemplate } from "./alb
 import { photoBookKitArchiveEntries } from "./photo-book-kit.js";
 import { cameraFileName, captureVideoFrame, openRearCamera, stopCamera } from "./camera.js";
 import { createAssetPhotoZip, createZip, zipFileName } from "./zip.js";
-import { deletePhotoSnapshot, listPhotoSnapshots, loadPhotoSession, savePhotoSession, savePhotoSnapshot } from "./photo-session-storage.js";
-import { createPhotoWorkFile, readPhotoWorkFile } from "./photo-work-file.js";
+import { clearPhotoStorage, loadPhotoSession, savePhotoSession } from "./photo-session-storage.js";
+import { createPhotoWorkFile, defaultWorkName, readPhotoWorkFile, workFileName } from "./photo-work-file.js";
 import photoBookBat from "../scripts/写真帳作成.bat?raw";
 import photoBookRunner from "../scripts/photo-book-runner.ps1?raw";
 import photoBookBuilder from "../scripts/build-photo-album.ps1?raw";
@@ -62,13 +62,10 @@ const photoFileName = document.querySelector("#photo-file-name");
 const photoStatus = document.querySelector("#photo-status");
 const sessionStatus = document.querySelector("#session-status");
 const sessionName = document.querySelector("#session-name");
-const saveSessionSnapshotButton = document.querySelector("#save-session-snapshot");
-const savedSessionSelect = document.querySelector("#saved-session-select");
-const loadSessionSnapshotButton = document.querySelector("#load-session-snapshot");
-const deleteSessionSnapshotButton = document.querySelector("#delete-session-snapshot");
+const clearAutoSaveButton = document.querySelector("#clear-auto-save");
+const workFileNamePreview = document.querySelector("#work-file-name-preview");
 const jumpToBookmarkButton = document.querySelector("#jump-to-bookmark");
 const exportWorkFileButton = document.querySelector("#export-work-file");
-const chooseWorkFolderButton = document.querySelector("#choose-work-folder");
 const importWorkFileButton = document.querySelector("#import-work-file");
 const importWorkFileInput = document.querySelector("#import-work-file-input");
 const photoSummary = document.querySelector("#photo-summary");
@@ -166,6 +163,8 @@ let captureInProgress = false;
 let saveTimer = null;
 let saveInProgress = false;
 let saveQueued = false;
+let autoSaveEnabled = true;
+let workNameManuallyEdited = false;
 const selectedPhotoIdsState = new Set();
 const selectedAssetNumbers = new Set();
 const PHOTO_RENDER_CHUNK_SIZE = 80;
@@ -878,8 +877,22 @@ function setSessionStatus(message, tone = "") {
   sessionStatus.textContent = message;
 }
 
+function currentWorkName() {
+  return sessionName.value.trim() || defaultWorkName("");
+}
+
+function updateWorkFileNamePreview() {
+  workFileNamePreview.textContent = workFileName(currentWorkName());
+}
+
+function setDefaultWorkName(sourceFileName, { force = false } = {}) {
+  if (!force && workNameManuallyEdited) return;
+  sessionName.value = defaultWorkName(sourceFileName);
+  updateWorkFileNamePreview();
+}
 
 async function saveSessionNow() {
+  if (!autoSaveEnabled) return;
   if (!assets.length && !photos.length && !healthWorkbookFile && !albumTemplateFile) return;
   if (saveInProgress) {
     saveQueued = true;
@@ -894,8 +907,9 @@ async function saveSessionNow() {
       albumTemplateFile,
       photoTargetKb: photoTargetKb.value,
       bookmarkPhotoId,
+      name: currentWorkName(),
     });
-    setSessionStatus(`自動保存済み：${formatSavedAt(savedAt)}`, "saved");
+    setSessionStatus(`作業は自動保存されています。保存日時：${formatSavedAt(savedAt)}`, "saved");
   } catch (error) {
     setSessionStatus(`自動保存できませんでした：${error.message ?? String(error)}`, "error");
   } finally {
@@ -908,6 +922,7 @@ async function saveSessionNow() {
 }
 
 function scheduleSessionSave() {
+  if (!autoSaveEnabled) return;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => { void saveSessionNow(); }, 350);
 }
@@ -921,34 +936,30 @@ function downloadBlob(blob, fileName) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-let workFolderHandle = null;
-
-async function chooseWorkFolder() {
-  if (typeof window.showDirectoryPicker !== "function") {
-    setSessionStatus("このブラウザでは保存先フォルダを直接指定できません。ダウンロード後に移動してください。", "error");
-    return null;
+async function saveBlobAsFile(blob, fileName) {
+  if (typeof window.showSaveFilePicker !== "function") {
+    downloadBlob(blob, fileName);
+    return true;
   }
   try {
-    workFolderHandle = await window.showDirectoryPicker({ mode: "readwrite" });
-    setSessionStatus(`保存先を「${workFolderHandle.name}」に変更しました。`, "saved");
-    return workFolderHandle;
+    const fileHandle = await window.showSaveFilePicker({
+      suggestedName: fileName,
+      types: [{ description: "写真整理の作業引き継ぎ", accept: { "application/json": [".json"] } }],
+    });
+    const writable = await fileHandle.createWritable();
+    try {
+      await writable.write(blob);
+    } finally {
+      await writable.close();
+    }
+    return true;
   } catch (error) {
-    if (error?.name !== "AbortError") setSessionStatus(`保存先を変更できませんでした：${error.message ?? String(error)}`, "error");
-    return null;
+    if (error?.name === "AbortError") return false;
+    throw error;
   }
 }
 
-async function saveWorkFileToFolder(folderHandle, blob, fileName) {
-  const fileHandle = await folderHandle.getFileHandle(fileName, { create: true });
-  const writable = await fileHandle.createWritable();
-  try {
-    await writable.write(blob);
-  } finally {
-    await writable.close();
-  }
-}
-
-function applyLoadedSession(saved, message = "") {
+function applyLoadedSession(saved) {
     assets = saved.assets ?? [];
     photos = (saved.photos ?? []).map((photo) => normalizePhotoDestinations(photo));
     healthWorkbookFile = saved.healthWorkbookFile;
@@ -958,6 +969,9 @@ function applyLoadedSession(saved, message = "") {
     setSelectedFileName(excelFileName, healthWorkbookFile?.name || "");
     setSelectedFileName(photoFileName, "");
     if (saved.photoTargetKb) photoTargetKb.value = saved.photoTargetKb;
+    workNameManuallyEdited = Boolean(saved.name);
+    sessionName.value = saved.name || defaultWorkName(healthWorkbookFile?.name || "");
+    updateWorkFileNamePreview();
     renderAssets();
     renderCameraAssets();
     renderPhotos();
@@ -968,30 +982,18 @@ function applyLoadedSession(saved, message = "") {
     setStatus(excelStatus, `${assets.length}資産を復元しました。`, "success");
     setStatus(photoStatus, `${photos.length}枚を復元しました。`, "success");
     setStatus(albumTemplateStatus, albumTemplateFile ? "写真帳様式も復元しました。" : "写真帳様式を選択してください。", "neutral");
-    setSessionStatus(message || `作業を復元しました（${formatSavedAt(saved.savedAt)}）。`, "saved");
+    setSessionStatus(`作業は自動保存されています。保存日時：${formatSavedAt(saved.savedAt)}`, "saved");
     updateAlbumReadiness();
-}
-
-async function refreshSnapshotList() {
-  const snapshots = await listPhotoSnapshots();
-  savedSessionSelect.replaceChildren(new Option(snapshots.length ? "保存済み作業を選択" : "保存済み作業はありません", ""));
-  for (const snapshot of snapshots) {
-    const label = `${snapshot.name || "名称未設定"}（${formatSavedAt(snapshot.savedAt)}・${snapshot.photos?.length ?? 0}枚）`;
-    savedSessionSelect.add(new Option(label, snapshot.id));
-  }
-  loadSessionSnapshotButton.disabled = snapshots.length === 0;
-  deleteSessionSnapshotButton.disabled = snapshots.length === 0;
 }
 
 async function restoreSession() {
   try {
     const saved = await loadPhotoSession();
     if (!saved || (!saved.assets?.length && !saved.photos?.length)) {
-      await refreshSnapshotList();
+      setDefaultWorkName("", { force: true });
       return;
     }
-    applyLoadedSession(saved, `前回の作業を復元しました（${formatSavedAt(saved.savedAt)}）。`);
-    await refreshSnapshotList();
+    applyLoadedSession(saved);
   } catch (error) {
     setSessionStatus(`前回の作業を復元できませんでした：${error.message ?? String(error)}`, "error");
   }
@@ -1388,6 +1390,7 @@ for (const input of organizerImportModeInputs) input.addEventListener("change", 
 excelInput.addEventListener("change", async () => {
   const file = excelInput.files?.[0];
   if (!file) return;
+  setDefaultWorkName(file.name);
   setSelectedFileName(excelFileName, file.name);
   createFoldersButton.disabled = true;
   setStatus(excelStatus, `${file.name} を読み込んでいます…`, "working");
@@ -1413,6 +1416,7 @@ excelInput.addEventListener("change", async () => {
 assetListInput.addEventListener("change", async () => {
   const file = assetListInput.files?.[0];
   if (!file) return;
+  setDefaultWorkName(file.name);
   createFoldersButton.disabled = true;
   inspectionFolderInput.disabled = true;
   setSelectedFileName(excelFileName, file.name);
@@ -1894,32 +1898,29 @@ createAlbumButton.addEventListener("click", async () => {
 
 photoTargetKb.addEventListener("change", scheduleSessionSave);
 
-saveSessionSnapshotButton.addEventListener("click", async () => {
-  if (!assets.length && !photos.length) {
-    setSessionStatus("保存する作業がありません。先にExcelまたは写真を読み込んでください。", "error");
-    return;
-  }
-  saveSessionSnapshotButton.disabled = true;
+sessionName.addEventListener("input", () => {
+  workNameManuallyEdited = true;
+  updateWorkFileNamePreview();
+  scheduleSessionSave();
+});
+
+clearAutoSaveButton.addEventListener("click", async () => {
+  const confirmed = window.confirm([
+    "このブラウザの自動保存データを削除します。",
+    "現在の画面も初期状態に戻ります。",
+    "引き継ぎファイル、元の写真、会社サーバーのファイルは削除されません。",
+  ].join("\n"));
+  if (!confirmed) return;
+  clearAutoSaveButton.disabled = true;
+  autoSaveEnabled = false;
   try {
-    const name = sessionName.value.trim() || `写真整理_${new Date().toLocaleDateString("ja-JP")}`;
-    const snapshot = await savePhotoSnapshot({
-      name,
-      assets,
-      photos,
-      healthWorkbookFile,
-      albumTemplateFile,
-      photoTargetKb: photoTargetKb.value,
-      bookmarkPhotoId,
-    });
-    sessionName.value = name;
-    setSessionStatus(`「${name}」として保存しました。後から一覧から開けます。`, "saved");
-    await refreshSnapshotList();
-    const option = [...savedSessionSelect.options].find((item) => item.value === snapshot.id);
-    if (option) savedSessionSelect.value = snapshot.id;
+    window.clearTimeout(saveTimer);
+    await clearPhotoStorage();
+    window.location.reload();
   } catch (error) {
-    setSessionStatus(`作業を保存できませんでした：${error.message ?? String(error)}`, "error");
-  } finally {
-    saveSessionSnapshotButton.disabled = false;
+    autoSaveEnabled = true;
+    clearAutoSaveButton.disabled = false;
+    setSessionStatus(`自動保存データを削除できませんでした：${error.message ?? String(error)}`, "error");
   }
 });
 
@@ -1947,8 +1948,6 @@ try {
   applyGridDensity("6");
 }
 
-chooseWorkFolderButton.addEventListener("click", () => { void chooseWorkFolder(); });
-
 exportWorkFileButton.addEventListener("click", async () => {
   if (!assets.length || !photos.length) {
     setSessionStatus("先にExcelと写真を読み込んでください。", "error");
@@ -1957,8 +1956,11 @@ exportWorkFileButton.addEventListener("click", async () => {
   exportWorkFileButton.disabled = true;
   setSessionStatus("別PC引き継ぎ用の作業ファイルを作成中…", "working");
   try {
+    const name = currentWorkName();
+    sessionName.value = name;
+    updateWorkFileNamePreview();
     const result = await createPhotoWorkFile({
-      name: sessionName.value.trim() || `写真整理_${new Date().toLocaleDateString("ja-JP")}`,
+      name,
       assets,
       photos,
       healthWorkbookFile,
@@ -1966,12 +1968,12 @@ exportWorkFileButton.addEventListener("click", async () => {
       photoTargetKb: photoTargetKb.value,
       bookmarkPhotoId,
     });
-    if (workFolderHandle && typeof workFolderHandle.getFileHandle === "function") {
-      await saveWorkFileToFolder(workFolderHandle, result.blob, result.fileName);
-      setSessionStatus(`${result.fileName}を「${workFolderHandle.name}」に保存しました。別PCで「作業ファイル読込」から開けます。`, "saved");
+    const saved = await saveBlobAsFile(result.blob, result.fileName);
+    if (saved) {
+      setSessionStatus(`${result.fileName}を保存しました。`, "saved");
+      scheduleSessionSave();
     } else {
-      downloadBlob(result.blob, result.fileName);
-      setSessionStatus(`${result.fileName}をダウンロードしました。保存先を指定する場合は「保存先変更」を押してください。`, "saved");
+      setSessionStatus("保存をキャンセルしました。", "");
     }
   } catch (error) {
     setSessionStatus(`作業ファイルを作成できませんでした：${error.message ?? String(error)}`, "error");
@@ -2003,57 +2005,14 @@ importWorkFileInput.addEventListener("change", async () => {
     albumInput.disabled = false;
     setStatus(photoStatus, `作業ファイルを読み込みました。同じ写真を選択すると分類を復元します。`, "success");
     setSessionStatus(`「${saved.name || file.name}」を読み込みました。写真を再選択してください。`, "saved");
-    sessionName.value = saved.name || "";
-    await refreshSnapshotList();
+    workNameManuallyEdited = Boolean(saved.name);
+    sessionName.value = saved.name || defaultWorkName(file.name);
+    updateWorkFileNamePreview();
+    scheduleSessionSave();
   } catch (error) {
     setSessionStatus(`作業ファイルを読み込めませんでした：${error.message ?? String(error)}`, "error");
   } finally {
     importWorkFileButton.disabled = false;
-  }
-});
-
-loadSessionSnapshotButton.addEventListener("click", async () => {
-  const id = savedSessionSelect.value;
-  if (!id) return;
-  loadSessionSnapshotButton.disabled = true;
-  try {
-    const saved = await loadPhotoSession(id);
-    if (!saved) throw new Error("保存済み作業が見つかりません。");
-    applyLoadedSession(saved, `「${saved.name || "名称未設定"}」を開きました。修正後は再度「この作業を保存」を押してください。`);
-    sessionName.value = saved.name || "";
-    scheduleSessionSave();
-  } catch (error) {
-    setSessionStatus(`保存済み作業を開けませんでした：${error.message ?? String(error)}`, "error");
-  } finally {
-    await refreshSnapshotList();
-  }
-});
-
-deleteSessionSnapshotButton.addEventListener("click", async () => {
-  const id = savedSessionSelect.value;
-  if (!id) return;
-  const option = [...savedSessionSelect.options].find((item) => item.value === id);
-  if (!window.confirm(`「${option?.textContent ?? "選択中の保存済み作業"}」を削除します。元に戻せません。よろしいですか？`)) return;
-  deleteSessionSnapshotButton.disabled = true;
-  try {
-    await deletePhotoSnapshot(id);
-    const deletedIndex = savedSessionSelect.selectedIndex;
-    savedSessionSelect.querySelector(`option[value="${CSS.escape(id)}"]`)?.remove();
-    if (savedSessionSelect.options.length <= 1) {
-      savedSessionSelect.options[0].textContent = "保存済み作業はありません";
-      loadSessionSnapshotButton.disabled = true;
-      deleteSessionSnapshotButton.disabled = true;
-    } else {
-      const nextIndex = Math.min(Math.max(deletedIndex, 1), savedSessionSelect.options.length - 1);
-      savedSessionSelect.selectedIndex = nextIndex;
-      loadSessionSnapshotButton.disabled = false;
-      deleteSessionSnapshotButton.disabled = false;
-    }
-    setSessionStatus("保存済み作業を削除しました。", "saved");
-  } catch (error) {
-    setSessionStatus(`保存済み作業を削除できませんでした：${error.message ?? String(error)}`, "error");
-  } finally {
-    void refreshSnapshotList();
   }
 });
 
@@ -2062,4 +2021,5 @@ if (!isLocalPhotoBookApp) {
   setStatus(albumStatus, "写真帳作成はPC用ローカル版で実行します。", "neutral");
 }
 
+setDefaultWorkName("", { force: true });
 void restoreSession();

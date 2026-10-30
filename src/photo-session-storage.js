@@ -41,10 +41,10 @@ function restoreFile(record) {
   });
 }
 
-function createRecord({ id, name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId }) {
+function createRecord({ name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId }) {
   return {
-    id,
-    kind: id === SESSION_ID ? "current" : "snapshot",
+    id: SESSION_ID,
+    kind: "current",
     name: name || "",
     savedAt: new Date().toISOString(),
     assets,
@@ -56,10 +56,10 @@ function createRecord({ id, name, assets, photos, healthWorkbookFile, albumTempl
   };
 }
 
-export async function savePhotoSession({ assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId, id = SESSION_ID, name = "" }) {
+export async function savePhotoSession({ assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId, name = "" }) {
   if (!globalThis.indexedDB) throw new Error("このブラウザは端末内保存に対応していません。");
   const database = await openDatabase();
-  const record = createRecord({ id, name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId });
+  const record = createRecord({ name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId });
   await requestAsPromise(database.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(record));
   database.close();
   return record.savedAt;
@@ -82,30 +82,9 @@ export async function loadPhotoSession(id = SESSION_ID) {
   };
 }
 
-export async function savePhotoSnapshot({ name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId }) {
-  const id = `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const savedAt = await savePhotoSession({ id, name, assets, photos, healthWorkbookFile, albumTemplateFile, photoTargetKb, bookmarkPhotoId });
-  return { id, savedAt };
-}
-
-export async function listPhotoSnapshots() {
-  if (!globalThis.indexedDB) return [];
-  const database = await openDatabase();
-  const records = await requestAsPromise(database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll());
-  database.close();
-  return records.filter((record) => record.kind === "snapshot").sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
-}
-
-export async function deletePhotoSnapshot(id) {
-  if (!globalThis.indexedDB || !id) return;
-  const database = await openDatabase();
-  await requestAsPromise(database.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).delete(id));
-  database.close();
-}
-
-export async function clearPhotoSession() {
+export async function clearPhotoStorage() {
   if (!globalThis.indexedDB) return;
   const database = await openDatabase();
-  await requestAsPromise(database.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).delete(SESSION_ID));
+  await requestAsPromise(database.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).clear());
   database.close();
 }
