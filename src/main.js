@@ -21,7 +21,7 @@ if (touchDevice) {
     folderInput.removeAttribute("webkitdirectory");
     folderInput.removeAttribute("directory");
     const label = folderInput.closest("label")?.querySelector("span");
-    if (label) label.textContent = "2　点検表のExcelをすべて選択（ドライブで全選択）";
+    if (label) label.textContent = "2　点検表をすべて選択（ドライブで全選択）";
   }
 }
 
@@ -32,13 +32,21 @@ const isLocalPhotoBookApp = ["127.0.0.1", "localhost", "[::1]"].includes(window.
 const excelInput = document.querySelector("#excel-input");
 const assetListInput = document.querySelector("#asset-list-input");
 const inspectionFolderInput = document.querySelector("#inspection-folder-input");
-const organizerImportModeInputs = [...document.querySelectorAll('input[name="organizer-import-mode"]')];
+const organizerImportModeSelect = document.querySelector("#organizer-import-mode");
 const organizerHealthImport = document.querySelector("#organizer-health-import");
 const organizerAssetListImport = document.querySelector("#organizer-asset-list-import");
 const excelFileName = document.querySelector("#excel-file-name");
 function setSelectedFileName(element, text) {
   element.hidden = !text;
   element.textContent = text || "";
+}
+
+function syncFilePickerState(input) {
+  input.closest(".file-picker")?.classList.toggle("has-selection", Boolean(input.files?.length));
+}
+
+for (const input of document.querySelectorAll('.file-picker input[type="file"]')) {
+  input.addEventListener("change", () => syncFilePickerState(input));
 }
 const excelStatus = document.querySelector("#excel-status");
 const folderStatus = document.querySelector("#folder-status");
@@ -428,7 +436,7 @@ function renderPhotoEmptyState() {
   empty.className = "photo-empty-state";
   empty.innerHTML = assets.length
     ? "<strong>撮影写真を読み込んでください</strong><span>写真を選択すると、QRマーカーをもとに資産ごとの整理を始められます。</span>"
-    : "<strong>写真整理はここに表示されます</strong><span>左の「読み込み」から使用する様式を選び、資産情報、撮影写真の順に選択してください。</span>";
+    : "<strong>写真整理はここに表示されます</strong><span>左の「読み込み」からデータの種類を選び、資産情報、撮影写真の順に選択してください。</span>";
   photoList.replaceChildren(empty);
 }
 
@@ -785,7 +793,7 @@ function updateAlbumReadiness() {
   createAlbumButton.disabled = true;
   exportAlbumKitButton.disabled = true;
   if (organizerImportMode === "asset-list") {
-    setStatus(albumStatus, "新様式の写真帳は未確認のため、写真帳作成は利用できません。資産別の写真フォルダ出力は利用できます。", "neutral");
+    setStatus(albumStatus, "資産リスト＋点検表から読み込んだ作業では、写真帳作成は利用できません。資産別の写真フォルダ出力は利用できます。", "neutral");
     return;
   }
   let entries;
@@ -1347,6 +1355,7 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
   healthWorkbookFile = healthWorkbook;
   albumTemplateFile = null;
   albumInput.value = "";
+  syncFilePickerState(albumInput);
   renderAssets();
   renderCameraAssets();
   if (merged && photos.length) renderPhotos();
@@ -1356,7 +1365,7 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
   setStatus(photoStatus, "写真を選択してください。", "neutral");
   setStatus(
     albumTemplateStatus,
-    organizerImportMode === "health" ? "この健全度判定表と対になる写真帳様式を選択してください。" : "新様式の写真帳は、様式確認後に対応します。",
+    organizerImportMode === "health" ? "この健全度判定表と対になる写真帳様式を選択してください。" : "資産リスト＋点検表から読み込んだ作業では、写真帳作成は利用できません。",
     "neutral",
   );
   setStatus(excelStatus, `${assets.length}資産を${sourceLabel}から読み込みました。Excelは外部へ送信していません。`, "success");
@@ -1365,13 +1374,16 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
 }
 
 function resetOrganizerImportMode() {
-  organizerImportMode = organizerImportModeInputs.find((input) => input.checked)?.value ?? "health";
+  organizerImportMode = organizerImportModeSelect.value === "asset-list" ? "asset-list" : "health";
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
   pendingAssetListAssets = [];
   excelInput.value = "";
   assetListInput.value = "";
   inspectionFolderInput.value = "";
+  syncFilePickerState(excelInput);
+  syncFilePickerState(assetListInput);
+  syncFilePickerState(inspectionFolderInput);
   inspectionFolderInput.disabled = true;
   setSelectedFileName(excelFileName, "");
   setStatus(excelStatus, organizerImportMode === "health" ? "健全度判定表を選択してください。" : "最初に資産リストを選択してください。", "neutral");
@@ -1380,12 +1392,12 @@ function resetOrganizerImportMode() {
 
 function showOrganizerImportMode(mode) {
   organizerImportMode = mode === "asset-list" ? "asset-list" : "health";
-  for (const input of organizerImportModeInputs) input.checked = input.value === organizerImportMode;
+  organizerImportModeSelect.value = organizerImportMode;
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
 }
 
-for (const input of organizerImportModeInputs) input.addEventListener("change", resetOrganizerImportMode);
+organizerImportModeSelect.addEventListener("change", resetOrganizerImportMode);
 
 excelInput.addEventListener("change", async () => {
   const file = excelInput.files?.[0];
@@ -1424,7 +1436,7 @@ assetListInput.addEventListener("change", async () => {
   try {
     pendingAssetListAssets = await readAssetsFromAssetListWorkbook(file);
     inspectionFolderInput.disabled = false;
-    setStatus(excelStatus, `${pendingAssetListAssets.length}資産を確認しました。次に点検表フォルダーを選択してください。`, "success");
+    setStatus(excelStatus, `${pendingAssetListAssets.length}資産を確認しました。次に点検表をすべて選択してください。`, "success");
   } catch (error) {
     pendingAssetListAssets = [];
     setStatus(excelStatus, error.message ?? String(error), "error");
@@ -1649,6 +1661,7 @@ albumInput.addEventListener("change", async () => {
     setStatus(albumTemplateStatus, `${result.sheetCount}枚の写真帳シートを確認しました。`, "success");
   } catch (error) {
     albumInput.value = "";
+    syncFilePickerState(albumInput);
     setStatus(albumTemplateStatus, error.message ?? String(error), "error");
   }
   updateAlbumReadiness();

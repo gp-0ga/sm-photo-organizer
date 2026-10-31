@@ -34,28 +34,30 @@
         <div class="step-body">
           <div class="panel-title-row"><h2 id="excel-heading">読み込み</h2></div>
           <div class="import-group">
-            <fieldset class="marker-import-mode organizer-import-mode">
-              <legend>使用する様式</legend>
-              <label><input type="radio" name="organizer-import-mode" value="health" checked /><span><strong>健全度判定表</strong><small>従来様式・No11</small></span></label>
-              <label><input type="radio" name="organizer-import-mode" value="asset-list" /><span><strong>資産リスト＋点検表</strong><small>新様式・点検表フォルダー</small></span></label>
-            </fieldset>
+            <label class="organizer-import-mode" for="organizer-import-mode">
+              <span>読み込むデータ</span>
+              <select id="organizer-import-mode" class="ui-control">
+                <option value="health">健全度判定表</option>
+                <option value="asset-list">資産リスト＋点検表</option>
+              </select>
+            </label>
             <div id="organizer-health-import">
               <label class="file-picker">
-                <span>端末内の健全度判定表を選択</span>
+                <span>健全度判定表</span>
                 <input id="excel-input" type="file" accept=".xlsx" />
               </label>
             </div>
             <div id="organizer-asset-list-import" hidden>
               <label class="file-picker">
-                <span>1　端末内の資産リストを選択</span>
+                <span>1　資産リスト</span>
                 <input id="asset-list-input" type="file" accept=".xlsx" />
               </label>
               <label class="file-picker">
-                <span>2　端末内の点検表フォルダーを選択</span>
+                <span>2　点検表（すべて）</span>
                 <input id="inspection-folder-input" type="file" accept=".xlsx" webkitdirectory directory multiple disabled />
               </label>
             </div>
-            <p class="local-only-note">選択したExcelはこの端末内だけで読み取ります。外部へ送信しません。</p>
+            <p class="local-only-note">Excelは端末内で処理され、外部へ送信されません。</p>
             <div id="excel-file-name" class="selected-file-name" hidden></div>
             <div id="excel-status" class="status neutral" role="status">未読込</div>
           </div>
@@ -241,7 +243,7 @@
           <div id="photo-list" class="photo-grid">
             <div class="photo-empty-state">
               <strong>写真整理はここに表示されます</strong>
-              <span>左の「読み込み」から健全度判定表、次に撮影写真を選択してください。</span>
+              <span>左の「読み込み」からデータの種類を選び、資産情報、撮影写真の順に選択してください。</span>
             </div>
           </div>
         </div>
