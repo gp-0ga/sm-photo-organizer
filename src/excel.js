@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { parseAssetsFromAssetListRows, parseAssetsFromRows, parseInspectionSheetRows } from "./domain.js";
+import { parseGenericRows } from "./generic-list.js";
 
 function sheetRows(sheet) {
   return XLSX.utils.sheet_to_json(sheet, {
@@ -18,6 +19,14 @@ export async function readAssetsFromWorkbook(file) {
     throw new Error("`No11`シートが見つかりません。");
   }
   return parseAssetsFromRows(sheetRows(sheet));
+}
+
+export async function readGenericWorkbook(file, { preset = false } = {}) {
+  const data = await file.arrayBuffer();
+  const workbook = XLSX.read(data, { type: "array", cellFormula: false, cellDates: false });
+  const sheet = preset ? workbook.Sheets["撮影対象一覧"] : (workbook.Sheets["撮影対象一覧"] ?? workbook.Sheets[workbook.SheetNames[0]]);
+  if (!sheet) throw new Error(preset ? "「撮影対象一覧」シートが見つかりません。" : "読み込めるシートがありません。");
+  return parseGenericRows(sheetRows(sheet), { preset });
 }
 
 export async function readAssetsFromAssetListWorkbook(file) {

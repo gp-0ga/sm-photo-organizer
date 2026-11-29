@@ -1,6 +1,7 @@
 import "./compat.js";
 import "./styles.css";
-import { readAssetsFromAssetListWorkbook, readAssetsFromWorkbook, readInspectionWorkbooks } from "./excel.js";
+import { readAssetsFromAssetListWorkbook, readAssetsFromWorkbook, readGenericWorkbook, readInspectionWorkbooks } from "./excel.js";
+import { showGenericConfig } from "./generic-list.js";
 import { createAssetFolders, exportOrganizedPhotos } from "./folders.js";
 import { matchInspectionAssets, OTHER_ASSET, OTHER_ASSET_NUMBER, photoDestinations } from "./domain.js";
 import { analyzePhotoFiles, compressToJpeg, jpegFileName, targetBytesFromKilobytes } from "./photos.js";
@@ -33,6 +34,9 @@ const excelInput = document.querySelector("#excel-input");
 const assetListInput = document.querySelector("#asset-list-input");
 const inspectionFolderInput = document.querySelector("#inspection-folder-input");
 const organizerImportModeSelect = document.querySelector("#organizer-import-mode");
+const organizerGenericInput = document.querySelector("#organizer-generic-input");
+const organizerGenericImport = document.querySelector("#organizer-generic-import");
+const organizerGenericConfig = document.querySelector("#organizer-generic-config");
 const organizerHealthImport = document.querySelector("#organizer-health-import");
 const organizerAssetListImport = document.querySelector("#organizer-asset-list-import");
 const excelFileName = document.querySelector("#excel-file-name");
@@ -159,7 +163,7 @@ let photos = [];
 let markerCount = 0;
 let bookmarkPhotoId = null;
 let healthWorkbookFile = null;
-let organizerImportMode = "health";
+let organizerImportMode = "location";
 let pendingAssetListAssets = [];
 let albumTemplateFile = null;
 let pendingWorkPhotoMetadata = null;
@@ -564,6 +568,7 @@ function destinationChoices(photo) {
   if (photo.assetNumber === OTHER_ASSET_NUMBER) return "";
   const asset = assets.find((item) => item.assetNumber === photo.assetNumber);
   if (!asset) return "";
+  if (asset.generic) return "";
   const selected = new Set(photoDestinations(photo));
   const options = [{ value: "", label: "写真帳には使わない" }, ...asset.items.map((item) => ({ value: item.folderName, label: item.folderName }))];
   return `<label class="photo-item-choice">サブフォルダー<select class="photo-item-select">${options.map(({ value, label }) => `<option value="${value}"${selected.has(value) ? " selected" : ""}>${label}</option>`).join("")}</select></label>`;
@@ -625,7 +630,9 @@ function updatePhotoDestinationAlert() {
   if (!issues.length) {
     photoDestinationAlert.hidden = false;
     photoDestinationAlert.className = "photo-destination-alert is-ok";
-    photoDestinationAlert.textContent = "確認済み：全景・サブフォルダーの枚数に問題ありません。";
+    photoDestinationAlert.textContent = assets.some((asset) => asset.generic)
+      ? "確認済み：写真の分類に問題ありません。"
+      : "確認済み：全景・サブフォルダーの枚数に問題ありません。";
     return;
   }
   const fullIssues = issues.filter((issue) => issue.title.includes("全景"));
@@ -647,6 +654,7 @@ function destinationIssues() {
   if (unresolved.length) issues.push({ title: "未分類・要確認の写真", detail: `${unresolved.length}枚（例：${unresolved.slice(0, 3).map((photo) => photo.file.name).join("、")}）` });
   for (const asset of assets) {
     if (asset.siteAbsent) continue;
+    if (asset.generic) continue;
     const assetPhotos = active.filter((photo) => photo.assetNumber === asset.assetNumber);
     const fullPhotos = assetPhotos.filter((photo) => photoDestinations(photo).includes("全景"));
     if (fullPhotos.length !== 1) issues.push({ title: `${asset.assetNumber} ${asset.assetName}：全景`, detail: `${fullPhotos.length}枚／必須1枚` });
@@ -681,7 +689,9 @@ function openOutputPreview({ forExport = true } = {}) {
   if (!outputPreviewDialog || !outputPreviewList || typeof outputPreviewDialog.showModal !== "function") return Promise.resolve(true);
   if (outputPreviewTitle) outputPreviewTitle.textContent = forExport ? "出力内容の確認" : "選択状況一覧";
   if (outputPreviewDescription) outputPreviewDescription.textContent = forExport
-    ? "資産ごとに、全景・サブフォルダーへ入る写真を確認してください。"
+    ? assets.some((asset) => asset.generic)
+      ? "撮影対象ごとに、保存する写真を確認してください。"
+      : "資産ごとに、全景・サブフォルダーへ入る写真を確認してください。"
     : "健全度判定表の点検結果1・2を入力するときも、この一覧を確認できます。";
   if (outputPreviewConfirm) outputPreviewConfirm.hidden = !forExport;
   clearOutputPreviewUrls();
@@ -689,6 +699,11 @@ function openOutputPreview({ forExport = true } = {}) {
   const groups = [];
   for (const asset of assets) {
     if (asset.siteAbsent) continue;
+    if (asset.generic) {
+      const selected = photos.filter((photo) => !photo.excluded && photo.assetNumber === asset.assetNumber);
+      if (selected.length) groups.push({ asset, destination: [asset.folderName, asset.genericSubfolder].filter(Boolean).join(" / "), photos: selected });
+      continue;
+    }
     const destinations = ["全景", ...asset.items.map((item) => item.folderName)];
     for (const destination of destinations) {
       const selected = photos.filter((photo) => {
@@ -702,7 +717,10 @@ function openOutputPreview({ forExport = true } = {}) {
     const section = document.createElement("section");
     section.className = "output-preview-group";
     const heading = document.createElement("h3");
-    heading.innerHTML = `${group.asset.assetNumber} ${group.asset.assetName} / ${group.destination}<span>${group.photos.length}枚</span>`;
+    heading.textContent = `${group.asset.assetNumber} ${group.asset.assetName} / ${group.destination}`;
+    const count = document.createElement("span");
+    count.textContent = `${group.photos.length}枚`;
+    heading.append(count);
     section.append(heading);
     const grid = document.createElement("div");
     grid.className = "output-preview-grid";
@@ -792,8 +810,8 @@ function moveDestinationOrder(direction, photoId) {
 function updateAlbumReadiness() {
   createAlbumButton.disabled = true;
   exportAlbumKitButton.disabled = true;
-  if (organizerImportMode === "asset-list") {
-    setStatus(albumStatus, "資産リスト＋点検表から読み込んだ作業では、写真帳作成は利用できません。資産別の写真フォルダ出力は利用できます。", "neutral");
+  if (organizerImportMode !== "health") {
+    setStatus(albumStatus, "この読み込み方法では写真帳作成は利用できません。写真フォルダ出力は利用できます。", "neutral");
     return;
   }
   let entries;
@@ -971,7 +989,7 @@ function applyLoadedSession(saved) {
     assets = saved.assets ?? [];
     photos = (saved.photos ?? []).map((photo) => normalizePhotoDestinations(photo));
     healthWorkbookFile = saved.healthWorkbookFile;
-    showOrganizerImportMode(healthWorkbookFile ? "health" : "asset-list");
+    showOrganizerImportMode(healthWorkbookFile ? "health" : assets.some((asset) => asset.generic) ? "generic" : "asset-list");
     albumTemplateFile = saved.albumTemplateFile;
     bookmarkPhotoId = photos.some((photo) => photo.id === saved.bookmarkPhotoId) ? saved.bookmarkPhotoId : null;
     setSelectedFileName(excelFileName, healthWorkbookFile?.name || "");
@@ -986,7 +1004,7 @@ function applyLoadedSession(saved) {
     if (bookmarkPhotoId) scrollToBookmark();
     createFoldersButton.disabled = assets.length === 0;
     photoInput.disabled = assets.length === 0;
-    albumInput.disabled = assets.length === 0;
+    albumInput.disabled = assets.length === 0 || organizerImportMode !== "health";
     setStatus(excelStatus, `${assets.length}資産を復元しました。`, "success");
     setStatus(photoStatus, `${photos.length}枚を復元しました。`, "success");
     setStatus(albumTemplateStatus, albumTemplateFile ? "写真帳様式も復元しました。" : "写真帳様式を選択してください。", "neutral");
@@ -1030,7 +1048,7 @@ function createPhotoCard(photo) {
     destinationOptionsPanel.innerHTML = destinationChoices(photo);
     const hasAsset = Boolean(assets.find((item) => item.assetNumber === photo.assetNumber));
     const isFull = destinations.includes("全景");
-    fullBadge.hidden = !hasAsset;
+    fullBadge.hidden = !hasAsset || assets.find((item) => item.assetNumber === photo.assetNumber)?.generic;
     fullBadge.classList.toggle("active", isFull);
     fullBadge.setAttribute("aria-pressed", String(isFull));
     fullBadge.title = isFull ? "全景を解除" : "全景として使う";
@@ -1365,18 +1383,22 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
   setStatus(photoStatus, "写真を選択してください。", "neutral");
   setStatus(
     albumTemplateStatus,
-    organizerImportMode === "health" ? "この健全度判定表と対になる写真帳様式を選択してください。" : "資産リスト＋点検表から読み込んだ作業では、写真帳作成は利用できません。",
+    organizerImportMode === "health" ? "この健全度判定表と対になる写真帳様式を選択してください。" : "この読み込み方法では写真帳作成は利用できません。",
     "neutral",
   );
-  setStatus(excelStatus, `${assets.length}資産を${sourceLabel}から読み込みました。Excelは外部へ送信していません。`, "success");
+  setStatus(excelStatus, `${assets.length}件を${sourceLabel}から読み込みました。`, "success");
   updateAlbumReadiness();
   scheduleSessionSave();
 }
 
 function resetOrganizerImportMode() {
-  organizerImportMode = organizerImportModeSelect.value === "asset-list" ? "asset-list" : "health";
+  organizerImportMode = organizerImportModeSelect.value;
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
+  organizerGenericImport.hidden = !["location", "generic"].includes(organizerImportMode);
+  organizerGenericInput.closest("label").querySelector("span").textContent = organizerImportMode === "location" ? "撮影対象一覧を選択" : "Excelを選択";
+  organizerGenericInput.value = "";
+  organizerGenericConfig.hidden = true;
   pendingAssetListAssets = [];
   excelInput.value = "";
   assetListInput.value = "";
@@ -1386,18 +1408,34 @@ function resetOrganizerImportMode() {
   syncFilePickerState(inspectionFolderInput);
   inspectionFolderInput.disabled = true;
   setSelectedFileName(excelFileName, "");
-  setStatus(excelStatus, organizerImportMode === "health" ? "健全度判定表を選択してください。" : "最初に資産リストを選択してください。", "neutral");
+  setStatus(excelStatus, organizerImportMode === "health" ? "健全度判定表を選択してください。" : organizerImportMode === "asset-list" ? "最初に資産リストを選択してください。" : organizerImportMode === "location" ? "撮影対象一覧を選択してください。" : "Excelを選択してください。", "neutral");
   updateAlbumReadiness();
 }
 
 function showOrganizerImportMode(mode) {
-  organizerImportMode = mode === "asset-list" ? "asset-list" : "health";
+  organizerImportMode = ["location", "generic", "asset-list"].includes(mode) ? mode : "health";
   organizerImportModeSelect.value = organizerImportMode;
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
+  organizerGenericImport.hidden = !["location", "generic"].includes(organizerImportMode);
 }
 
 organizerImportModeSelect.addEventListener("change", resetOrganizerImportMode);
+
+organizerGenericInput.addEventListener("change", async () => {
+  const file = organizerGenericInput.files?.[0];
+  if (!file) return;
+  setDefaultWorkName(file.name);
+  setStatus(excelStatus, `${file.name}を読み込んでいます…`, "working");
+  try {
+    const parsed = await readGenericWorkbook(file, { preset: organizerImportMode === "location" });
+    showGenericConfig(organizerGenericConfig, parsed, (loadedAssets) => {
+      activateImportedAssets(loadedAssets, "撮影対象一覧");
+      setSelectedFileName(excelFileName, file.name);
+    });
+    setStatus(excelStatus, "項目を選び、「この内容で読み込む」を押してください。", "neutral");
+  } catch (error) { setStatus(excelStatus, error.message ?? String(error), "error"); }
+});
 
 excelInput.addEventListener("change", async () => {
   const file = excelInput.files?.[0];
@@ -1786,7 +1824,8 @@ applyBulkAsset.addEventListener("click", () => {
       card.querySelector(".photo-asset").value = photo.assetNumber;
       card.querySelector(".photo-destination-options").innerHTML = destinationChoices(photo);
       const fullBadge = card.querySelector(".photo-full-badge");
-      fullBadge.hidden = !assets.find((item) => item.assetNumber === photo.assetNumber);
+      const selectedAsset = assets.find((item) => item.assetNumber === photo.assetNumber);
+      fullBadge.hidden = !selectedAsset || selectedAsset.generic;
       fullBadge.classList.remove("active");
       fullBadge.setAttribute("aria-pressed", "false");
       fullBadge.title = "全景として使う";
@@ -2007,7 +2046,7 @@ importWorkFileInput.addEventListener("change", async () => {
     assets = saved.assets ?? [];
     photos = [];
     healthWorkbookFile = null;
-    showOrganizerImportMode("asset-list");
+    showOrganizerImportMode(assets.some((asset) => asset.generic) ? "generic" : "asset-list");
     albumTemplateFile = null;
     pendingWorkPhotoMetadata = saved.photos ?? [];
     pendingWorkBookmarkId = saved.bookmarkPhotoId ?? null;
@@ -2015,7 +2054,7 @@ importWorkFileInput.addEventListener("change", async () => {
     renderCameraAssets();
     renderPhotos();
     photoInput.disabled = false;
-    albumInput.disabled = false;
+    albumInput.disabled = true;
     setStatus(photoStatus, `作業ファイルを読み込みました。同じ写真を選択すると分類を復元します。`, "success");
     setSessionStatus(`「${saved.name || file.name}」を読み込みました。写真を再選択してください。`, "saved");
     workNameManuallyEdited = Boolean(saved.name);

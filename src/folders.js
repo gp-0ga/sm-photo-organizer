@@ -14,9 +14,11 @@ export async function createAssetFolders(assets) {
   const created = [];
   for (const asset of [...assets, OTHER_ASSET]) {
     const assetDir = await ensureDirectory(root, asset.folderName);
-    await ensureDirectory(assetDir, "全景");
-    for (const item of asset.items) {
-      await ensureDirectory(assetDir, item.folderName);
+    if (asset.generic) {
+      if (asset.genericSubfolder) await ensureDirectory(assetDir, asset.genericSubfolder);
+    } else {
+      await ensureDirectory(assetDir, "全景");
+      for (const item of asset.items) await ensureDirectory(assetDir, item.folderName);
     }
     created.push(asset.folderName);
   }
@@ -61,6 +63,7 @@ export async function exportOrganizedPhotos(assets, photos, compress, fileNameFo
   const selected = photos.filter((photo) => !photo.excluded && photo.assetNumber);
   for (const asset of assets) {
     if (asset.siteAbsent) continue;
+    if (asset.generic) continue;
     const assetPhotos = selected.filter((photo) => photo.assetNumber === asset.assetNumber);
     const fullCount = assetPhotos.filter((photo) => photoDestinations(photo).includes("全景")).length;
     if (fullCount !== 1) {
@@ -78,9 +81,14 @@ export async function exportOrganizedPhotos(assets, photos, compress, fileNameFo
   for (const asset of [...assets, OTHER_ASSET]) {
     const assetDir = await ensureDirectory(output, asset.folderName);
     const children = new Map();
-    children.set("全景", await ensureDirectory(assetDir, "全景"));
-    for (const item of asset.items) children.set(item.folderName, await ensureDirectory(assetDir, item.folderName));
-    directories.set(asset.assetNumber, { assetDir, children });
+    if (asset.generic) {
+      const targetDir = asset.genericSubfolder ? await ensureDirectory(assetDir, asset.genericSubfolder) : assetDir;
+      directories.set(asset.assetNumber, { assetDir: targetDir, children, generic: true, path: `${asset.folderName}/${asset.genericSubfolder || ""}` });
+    } else {
+      children.set("全景", await ensureDirectory(assetDir, "全景"));
+      for (const item of asset.items) children.set(item.folderName, await ensureDirectory(assetDir, item.folderName));
+      directories.set(asset.assetNumber, { assetDir, children, generic: false, path: asset.folderName });
+    }
   }
 
   const usedNames = new Map();
@@ -88,7 +96,7 @@ export async function exportOrganizedPhotos(assets, photos, compress, fileNameFo
   const jobs = active.map((photo) => {
     const dirs = directories.get(photo.assetNumber);
     const baseName = fileNameFor(photo.file.name);
-    const key = `${photo.assetNumber}/${baseName.toLowerCase()}`;
+    const key = `${dirs.path}/${baseName.toLowerCase()}`;
     const occurrence = (usedNames.get(key) ?? 0) + 1;
     usedNames.set(key, occurrence);
     const fileName = occurrence === 1 ? baseName : baseName.replace(/\.jpg$/i, `_${occurrence}.jpg`);
@@ -104,6 +112,7 @@ export async function exportOrganizedPhotos(assets, photos, compress, fileNameFo
       const { photo, dirs, fileName } = jobs[index];
       const blob = await compress(photo.file);
       await writeBlob(dirs.assetDir, fileName, blob);
+      if (dirs.generic) { completed += 1; onProgress(completed, active.length, fileName); continue; }
       for (const destinationName of photoDestinations(photo)) {
         const destination = dirs.children.get(destinationName);
         if (!destination) throw new Error(`${fileName} の写真帳分類先が不正です。`);

@@ -77,3 +77,28 @@ test("新様式の資産は点検項目がなくても資産別に写真を保�
   assert.deepEqual([...asset.files.keys()], ["IMG_0100.jpg"]);
   assert.deepEqual([...asset.directories.get("全景").files.keys()], ["IMG_0100.jpg"]);
 });
+
+test("汎用書式は全景指定なしで選択したサブフォルダへ保存する", async () => {
+  const root = new MemoryDirectory("root");
+  global.window = { showDirectoryPicker: async () => root };
+  const assets = [{
+    assetNumber: "1",
+    folderName: "本館_3階_会議室",
+    genericSubfolder: "壁",
+    generic: true,
+    items: [],
+  }];
+  const photos = [
+    { file: { name: "IMG_0200.JPG" }, assetNumber: "1", destination: "", excluded: false, reviewRequired: false, qrReadError: false },
+  ];
+  const result = await exportOrganizedPhotos(
+    assets,
+    photos,
+    async () => new Blob(["jpeg"], { type: "image/jpeg" }),
+    (name) => name.replace(/\.[^.]+$/, ".jpg"),
+  );
+  assert.equal(result.photoCount, 1);
+  const output = [...root.directories.values()][0];
+  const wall = output.directories.get("本館_3階_会議室").directories.get("壁");
+  assert.deepEqual([...wall.files.keys()], ["IMG_0200.jpg"]);
+});

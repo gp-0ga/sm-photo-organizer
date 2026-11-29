@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#163a5f" />
     <title>施設調査ツール　写真ファイリング</title>
-    <script type="module" crossorigin src="./assets/index-Vv51vRek.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/domain-io1Piy4-.js">
-    <link rel="modulepreload" crossorigin href="./assets/excel-CrBGbj-e.js">
-    <link rel="modulepreload" crossorigin href="./assets/zip-stMx-GGZ.js">
-    <link rel="stylesheet" crossorigin href="./assets/excel-BD7tGLN3.css">
+    <script type="module" crossorigin src="./assets/index-D42DPNLE.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/domain-BYerb4qe.js">
+    <link rel="modulepreload" crossorigin href="./assets/excel-DxufAECw.js">
+    <link rel="modulepreload" crossorigin href="./assets/zip-B2X-OSEA.js">
+    <link rel="stylesheet" crossorigin href="./assets/excel-BlPgaOvc.css">
   </head>
   <body>
     <header class="app-header">
@@ -42,11 +42,18 @@
             <label class="organizer-import-mode" for="organizer-import-mode">
               <span>読み込むデータ</span>
               <select id="organizer-import-mode" class="ui-control">
-                <option value="health">健全度判定表</option>
-                <option value="asset-list">資産リスト＋点検表</option>
+                <option value="location">① 施設調査（劣化度調査）</option>
+                <option value="health">② 施設調査（SM市町村）</option>
+                <option value="asset-list">③ 施設調査（SM下水事業団）</option>
+                <option value="generic">④ 汎用書式</option>
               </select>
             </label>
-            <div id="organizer-health-import">
+            <div id="organizer-generic-import">
+              <label class="file-picker"><span>撮影対象一覧を選択</span><input id="organizer-generic-input" type="file" accept=".xlsx" /></label>
+              <a class="template-link" href="./撮影対象一覧.xlsx" download>撮影対象一覧の書式をダウンロード</a>
+              <div id="organizer-generic-config" class="generic-config" hidden></div>
+            </div>
+            <div id="organizer-health-import" hidden>
               <label class="file-picker">
                 <span>健全度判定表</span>
                 <input id="excel-input" type="file" accept=".xlsx" />

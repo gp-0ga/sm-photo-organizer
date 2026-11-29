@@ -227,6 +227,11 @@ p { line-height: 1.65; }
 .organizer-import-mode { display: grid; gap: .25rem; margin-bottom: .35rem; color: #42515c; font-size: .76rem; font-weight: 800; }
 .organizer-import-mode select { min-height: 2.55rem; color: var(--ui-primary); background-color: #fff; font-weight: 800; cursor: pointer; }
 .organizer-import-mode select:hover { border-color: var(--ui-primary); box-shadow: 0 0 0 2px rgb(42 101 143 / 12%); }
+.generic-config { display: grid; gap: .6rem; margin-top: .6rem; padding: .6rem; border: 1px solid #c3d5df; border-radius: 8px; background: #f7fafb; font-size: .78rem; }
+.generic-config fieldset { display: grid; gap: .2rem; margin: 0; padding: .45rem; border: 1px solid #d7e0e7; border-radius: 6px; }
+.generic-config legend { font-weight: 800; }
+.generic-config label { display: flex; align-items: center; gap: .3rem; }
+.generic-config select { max-width: 100%; padding: .4rem; }
 #organizer-asset-list-import { display: grid; gap: .55rem; }
 #organizer-asset-list-import[hidden] { display: none; }
 .marker-import-panel .marker-file-row { margin-top: .65rem; }
@@ -683,6 +688,13 @@ button:disabled { border-color: #c7d0d6; color: #7b8790; background: #e7ecef; bo
     width: 100%;
     margin-top: -.2rem;
   }
+}
+
+.template-link {
+  display: inline-block;
+  margin-top: .55rem;
+  font-size: .9rem;
+  font-weight: 700;
 }
 
 @media print {

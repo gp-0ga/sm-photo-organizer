@@ -1,6 +1,7 @@
 import "./compat.js";
 import "./styles.css";
-import { readAssetsFromAssetListWorkbook, readAssetsFromWorkbook, readInspectionWorkbooks } from "./excel.js";
+import { readAssetsFromAssetListWorkbook, readAssetsFromWorkbook, readGenericWorkbook, readInspectionWorkbooks } from "./excel.js";
+import { showGenericConfig } from "./generic-list.js";
 import { matchInspectionAssets } from "./domain.js";
 import { createAssetQr } from "./qr.js";
 import { clearMarkerSelection, loadMarkerAssets, loadMarkerSelection, saveMarkerAssets, saveMarkerSelection } from "./marker-storage.js";
@@ -15,7 +16,10 @@ const healthExcelInput = document.querySelector("#marker-health-excel-input");
 const inspectionFolderInput = document.querySelector("#marker-inspection-folder-input");
 const healthImportPanel = document.querySelector("#marker-health-import");
 const assetListImportPanel = document.querySelector("#marker-asset-list-import");
-const importModeInputs = document.querySelectorAll('input[name="marker-import-mode"]');
+const importModeSelect = document.querySelector("#marker-import-mode");
+const genericInput = document.querySelector("#marker-generic-input");
+const genericPanel = document.querySelector("#marker-generic-import");
+const genericConfig = document.querySelector("#marker-generic-config");
 const touchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
 if (touchDevice) {
   const folderInput = document.querySelector("#marker-inspection-folder-input");
@@ -112,13 +116,17 @@ function setStatus(message, tone = "neutral") {
 }
 
 function selectedImportMode() {
-  return document.querySelector('input[name="marker-import-mode"]:checked')?.value ?? "health";
+  return importModeSelect.value;
 }
 
 function resetImportForMode() {
-  const healthMode = selectedImportMode() === "health";
-  healthImportPanel.hidden = !healthMode;
-  assetListImportPanel.hidden = healthMode;
+  const mode = selectedImportMode();
+  healthImportPanel.hidden = mode !== "health";
+  assetListImportPanel.hidden = mode !== "asset-list";
+  genericPanel.hidden = mode !== "location" && mode !== "generic";
+  genericInput.closest("label").querySelector("span").textContent = mode === "location" ? "撮影対象一覧を選択" : "Excelを選択";
+  genericConfig.hidden = true;
+  genericInput.value = "";
   healthExcelInput.value = "";
   excelInput.value = "";
   inspectionFolderInput.value = "";
@@ -127,7 +135,7 @@ function resetImportForMode() {
   viewPanel.hidden = true;
   printPanel.hidden = true;
   document.body.classList.remove("marker-ready");
-  setStatus(healthMode ? "健全度判定表を選択してください。" : "最初に資産リストを選択してください。", "neutral");
+  setStatus(mode === "health" ? "健全度判定表を選択してください。" : mode === "asset-list" ? "最初に資産リストを選択してください。" : mode === "location" ? "撮影対象一覧を選択してください。" : "Excelを選択してください。", "neutral");
 }
 
 async function qrFor(asset) {
@@ -397,7 +405,22 @@ healthExcelInput.addEventListener("change", async () => {
   }
 });
 
-for (const input of importModeInputs) input.addEventListener("change", resetImportForMode);
+importModeSelect.addEventListener("change", resetImportForMode);
+
+genericInput.addEventListener("change", async () => {
+  const file = genericInput.files?.[0];
+  if (!file) return;
+  setStatus(`${file.name}を読み込んでいます…`, "working");
+  try {
+    const parsed = await readGenericWorkbook(file, { preset: selectedImportMode() === "location" });
+    showGenericConfig(genericConfig, parsed, (loadedAssets) => {
+      saveMarkerAssets(localStorage, loadedAssets);
+      clearMarkerSelection(localStorage);
+      void useAssets(loadedAssets, `${loadedAssets.length}件の撮影対象を読み込みました。`);
+    });
+    setStatus("項目を選び、「この内容で読み込む」を押してください。", "neutral");
+  } catch (error) { setStatus(error.message ?? String(error), "error"); }
+});
 
 inspectionFolderInput.addEventListener("change", async () => {
   const files = inspectionFolderInput.files;
@@ -480,10 +503,12 @@ changeListButton.addEventListener("click", () => {
   printPanel.hidden = true;
   excelInput.value = "";
   healthExcelInput.value = "";
+  genericInput.value = "";
+  genericConfig.hidden = true;
   inspectionFolderInput.value = "";
   inspectionFolderInput.disabled = true;
   assetListAssets = [];
-  const nextPrompt = selectedImportMode() === "health" ? "健全度判定表" : "資産リスト";
+  const nextPrompt = selectedImportMode() === "health" ? "健全度判定表" : selectedImportMode() === "asset-list" ? "資産リスト" : "Excel";
   setStatus(`新しい${nextPrompt}を選択してください。保存済み一覧は、新しい一覧を読み込むまで残ります。`, "neutral");
   document.querySelector(".marker-load-panel")?.scrollIntoView({ block: "start" });
 });

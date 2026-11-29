@@ -30,19 +30,21 @@
       <section class="panel marker-load-panel" aria-labelledby="marker-excel-heading">
         <div class="step-label">1</div>
         <div class="step-body">
-          <h2 id="marker-excel-heading">資産一覧を読み込む</h2>
-          <fieldset class="marker-import-mode">
-            <legend>使用する様式</legend>
-            <label>
-              <input type="radio" name="marker-import-mode" value="health" checked />
-              <span><strong>健全度判定表</strong><small>従来様式・No11を使用</small></span>
-            </label>
-            <label>
-              <input type="radio" name="marker-import-mode" value="asset-list" />
-              <span><strong>資産リスト＋点検表</strong><small>新様式・点検表フォルダーを使用</small></span>
-            </label>
-          </fieldset>
-          <div id="marker-health-import" class="marker-import-panel">
+          <h2 id="marker-excel-heading">撮影対象を読み込む</h2>
+          <label class="organizer-import-mode" for="marker-import-mode">読み込むデータ
+            <select id="marker-import-mode" class="ui-control">
+              <option value="location">① 施設調査（劣化度調査）</option>
+              <option value="health">② 施設調査（SM市町村）</option>
+              <option value="asset-list">③ 施設調査（SM下水事業団）</option>
+              <option value="generic">④ 汎用書式</option>
+            </select>
+          </label>
+          <div id="marker-generic-import" class="marker-import-panel">
+            <label class="file-picker marker-file-picker"><span>撮影対象一覧を選択</span><input id="marker-generic-input" type="file" accept=".xlsx" /></label>
+            <a class="template-link" href="./撮影対象一覧.xlsx" download>撮影対象一覧の書式をダウンロード</a>
+            <div id="marker-generic-config" class="generic-config" hidden></div>
+          </div>
+          <div id="marker-health-import" class="marker-import-panel" hidden>
             <label class="file-picker marker-file-picker">
               <span>端末内の健全度判定表を選択</span>
               <input id="marker-health-excel-input" type="file" accept=".xlsx" />
@@ -61,8 +63,7 @@
               </label>
             </div>
           </div>
-          <p class="marker-local-note">選択したExcelはこの端末内だけで読み取ります。外部へ送信しません。</p>
-          <div id="marker-excel-status" class="status neutral" role="status">健全度判定表を選択してください。</div>
+          <div id="marker-excel-status" class="status neutral" role="status">撮影対象一覧を選択してください。</div>
           <details class="marker-pdf-option">
             <summary>以前の印刷用PDFから読み込む</summary>
             <label class="file-picker marker-file-picker">
