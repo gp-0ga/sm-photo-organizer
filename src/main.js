@@ -124,6 +124,7 @@ const viewSelectionSummaryButton = document.querySelector("#view-selection-summa
 const showAssetsTabButton = document.querySelector("#show-assets-tab");
 const workspaceTabs = [...document.querySelectorAll("[data-workspace-tab]")];
 const workspacePanels = [...document.querySelectorAll("[data-workspace-panel]")];
+const albumWorkspaceTab = document.querySelector('[data-workspace-tab="album"]');
 const workspacePanes = [...document.querySelectorAll(".workspace-pane[data-pane]")];
 const paneToggleButtons = [...document.querySelectorAll("[data-pane-toggle]")];
 const assetEditorDialog = document.querySelector("#asset-editor-dialog");
@@ -621,30 +622,14 @@ function updatePhotoSummary() {
 
 function updatePhotoDestinationAlert() {
   if (!photoDestinationAlert) return;
-  const issues = destinationIssues();
-  if (!photos.length) {
+  if (!photos.length || organizerImportMode !== "health") {
     photoDestinationAlert.hidden = true;
     photoDestinationAlert.textContent = "";
     return;
   }
-  if (!issues.length) {
-    photoDestinationAlert.hidden = false;
-    photoDestinationAlert.className = "photo-destination-alert is-ok";
-    photoDestinationAlert.textContent = assets.some((asset) => asset.generic)
-      ? "確認済み：写真の分類に問題ありません。"
-      : "確認済み：全景・サブフォルダーの枚数に問題ありません。";
-    return;
-  }
-  const fullIssues = issues.filter((issue) => issue.title.includes("全景"));
-  const otherIssues = issues.filter((issue) => !issue.title.includes("全景"));
-  const labels = [
-    ...fullIssues.slice(0, 2).map((issue) => `${issue.title}（${issue.detail}）`),
-    ...otherIssues.slice(0, 1).map((issue) => `${issue.title}（${issue.detail}）`),
-  ];
-  const remaining = issues.length - labels.length;
   photoDestinationAlert.hidden = false;
-  photoDestinationAlert.className = "photo-destination-alert";
-  photoDestinationAlert.textContent = `出力前に確認：${labels.join("、")}${remaining > 0 ? `、ほか${remaining}件。下の「選択状況一覧」で確認できます。` : ""}`;
+  photoDestinationAlert.className = "photo-destination-alert is-ok";
+  photoDestinationAlert.textContent = "写真帳を作る場合だけ、全景・採用写真を選びます。写真をフォルダへ保存するだけなら選択は不要です。";
 }
 
 function destinationIssues() {
@@ -689,9 +674,7 @@ function openOutputPreview({ forExport = true } = {}) {
   if (!outputPreviewDialog || !outputPreviewList || typeof outputPreviewDialog.showModal !== "function") return Promise.resolve(true);
   if (outputPreviewTitle) outputPreviewTitle.textContent = forExport ? "出力内容の確認" : "選択状況一覧";
   if (outputPreviewDescription) outputPreviewDescription.textContent = forExport
-    ? assets.some((asset) => asset.generic)
-      ? "撮影対象ごとに、保存する写真を確認してください。"
-      : "資産ごとに、全景・サブフォルダーへ入る写真を確認してください。"
+    ? "撮影対象ごとに、フォルダへ保存する写真を確認してください。写真帳用の選択は不要です。"
     : "健全度判定表の点検結果1・2を入力するときも、この一覧を確認できます。";
   if (outputPreviewConfirm) outputPreviewConfirm.hidden = !forExport;
   clearOutputPreviewUrls();
@@ -699,9 +682,15 @@ function openOutputPreview({ forExport = true } = {}) {
   const groups = [];
   for (const asset of assets) {
     if (asset.siteAbsent) continue;
-    if (asset.generic) {
+    if (forExport) {
       const selected = photos.filter((photo) => !photo.excluded && photo.assetNumber === asset.assetNumber);
-      if (selected.length) groups.push({ asset, destination: [asset.folderName, asset.genericSubfolder].filter(Boolean).join(" / "), photos: selected });
+      const destination = asset.generic
+        ? [asset.folderName, asset.genericSubfolder].filter(Boolean).join(" / ")
+        : asset.folderName;
+      if (selected.length) groups.push({ asset, destination, photos: selected });
+      continue;
+    }
+    if (asset.generic) {
       continue;
     }
     const destinations = ["全景", ...asset.items.map((item) => item.folderName)];
@@ -1257,6 +1246,16 @@ function selectWorkspaceTab(name) {
 for (const tab of workspaceTabs) tab.addEventListener("click", () => selectWorkspaceTab(tab.dataset.workspaceTab));
 if (showAssetsTabButton) showAssetsTabButton.addEventListener("click", () => selectWorkspaceTab("assets"));
 
+function syncAlbumWorkspaceAvailability() {
+  if (!albumWorkspaceTab) return;
+  const available = organizerImportMode === "health";
+  albumWorkspaceTab.disabled = !available;
+  albumWorkspaceTab.title = available ? "" : "② 施設調査（SM市町村）を選択した場合に使用できます";
+  if (!available && albumWorkspaceTab.classList.contains("active")) selectWorkspaceTab("photos");
+}
+
+syncAlbumWorkspaceAvailability();
+
 const PANE_COLLAPSE_KEY_PREFIX = "workspace-pane-collapsed-";
 
 function syncToolsPaneForWorkspace(workspaceName) {
@@ -1393,6 +1392,7 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
 
 function resetOrganizerImportMode() {
   organizerImportMode = organizerImportModeSelect.value;
+  syncAlbumWorkspaceAvailability();
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
   organizerGenericImport.hidden = !["location", "generic"].includes(organizerImportMode);
@@ -1414,6 +1414,7 @@ function resetOrganizerImportMode() {
 
 function showOrganizerImportMode(mode) {
   organizerImportMode = ["location", "generic", "asset-list"].includes(mode) ? mode : "health";
+  syncAlbumWorkspaceAvailability();
   organizerImportModeSelect.value = organizerImportMode;
   organizerHealthImport.hidden = organizerImportMode !== "health";
   organizerAssetListImport.hidden = organizerImportMode !== "asset-list";
@@ -1882,7 +1883,6 @@ bulkExcludeToggle.addEventListener("change", () => setExcludedForSelection(bulkE
 exportPhotosButton.addEventListener("click", async () => {
   exportPhotosButton.disabled = true;
   try {
-    if (showDestinationIssues()) return;
     const confirmed = await openOutputPreview();
     if (!confirmed) return;
     const targetBytes = targetBytesFromKilobytes(photoTargetKb.value);

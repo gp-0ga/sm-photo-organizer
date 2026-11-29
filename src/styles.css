@@ -123,10 +123,14 @@ main {
 .work-select-panel { display: grid; gap: .55rem; padding: .75rem; border: 1px solid #d7e0e7; border-radius: 10px; background: linear-gradient(180deg, #f7fafb, #eef5f8); }
 .work-select-panel h2 { color: #163a5f; font-size: 1rem; }
 .work-select-list { display: grid; gap: .35rem; }
-.work-select-list .workspace-tab { width: 100%; min-height: 2.45rem; padding: .6rem .7rem; border: 1px solid #a9c0ce; border-radius: 8px; color: #23485d; background: white; box-shadow: 0 2px 4px rgb(23 33 43 / 8%); cursor: pointer; font-weight: 800; text-align: left; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+.work-select-list .workspace-tab { display: grid; gap: .16rem; width: 100%; min-height: 2.45rem; padding: .65rem .7rem; border: 1px solid #a9c0ce; border-radius: 8px; color: #23485d; background: white; box-shadow: 0 2px 4px rgb(23 33 43 / 8%); cursor: pointer; text-align: left; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+.work-select-list .workspace-tab strong { font-size: .84rem; line-height: 1.25; }
+.work-select-list .workspace-tab small { color: #60717d; font-size: .69rem; font-weight: 600; line-height: 1.35; }
 .work-select-list .workspace-tab:hover { border-color: #2f6f95; background: #f2f8fb; }
 .work-select-list .workspace-tab:active { transform: translateY(1px); }
+.work-select-list .workspace-tab:disabled { opacity: .58; cursor: not-allowed; box-shadow: none; }
 .work-select-list .workspace-tab.active { border-color: #163a5f; color: white; background: #163a5f; box-shadow: 0 3px 7px rgb(22 58 95 / 22%); }
+.work-select-list .workspace-tab.active small { color: #dcecf5; }
 .card-icon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-right: .35rem; border: 1px solid #8eb1c5; border-radius: .3rem; color: #2f6f95; background: #e8f3f8; font-size: .9rem; line-height: 1; vertical-align: -.15rem; }
 .work-file-panel { display: grid; gap: .75rem; padding: .7rem; border: 1px solid #d7e0e7; border-radius: 10px; background: #fff; }
 .work-file-auto-save { display: flex; align-items: center; gap: .55rem; padding: .65rem; border-radius: 8px; background: #edf7f2; }
