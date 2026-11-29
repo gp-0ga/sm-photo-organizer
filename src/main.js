@@ -22,7 +22,7 @@ if (touchDevice) {
     folderInput.removeAttribute("webkitdirectory");
     folderInput.removeAttribute("directory");
     const label = folderInput.closest("label")?.querySelector("span");
-    if (label) label.textContent = "2　点検表をすべて選択（ドライブで全選択）";
+    if (label) label.textContent = "2　点検表フォルダーを選択";
   }
 }
 

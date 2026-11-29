@@ -27,7 +27,7 @@ if (touchDevice) {
     folderInput.removeAttribute("webkitdirectory");
     folderInput.removeAttribute("directory");
     const label = folderInput.closest("label")?.querySelector("span");
-    if (label) label.textContent = "2　点検表のExcelをすべて選択（ドライブで全選択）";
+    if (label) label.textContent = "2　点検表フォルダーを選択";
   }
 }
 
@@ -58,6 +58,7 @@ const roomSourceInput = document.querySelector("#room-source-input");
 const roomSourceStatus = document.querySelector("#room-source-status");
 const roomCandidateList = document.querySelector("#room-candidate-list");
 const roomList = document.querySelector("#room-list");
+const roomFeatureEnabled = false;
 
 let assets = [];
 let assetListAssets = [];
@@ -309,7 +310,7 @@ async function useAssets(nextAssets, message, tone = "success") {
   renderAssetOptions();
   renderRoomInputs();
   renderRooms();
-  roomPanel.hidden = false;
+  roomPanel.hidden = !roomFeatureEnabled;
   viewPanel.hidden = false;
   printPanel.hidden = true;
   document.body.classList.add("marker-ready");
