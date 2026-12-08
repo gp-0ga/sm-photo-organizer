@@ -641,8 +641,6 @@ function destinationIssues() {
     if (asset.siteAbsent) continue;
     if (asset.generic) continue;
     const assetPhotos = active.filter((photo) => photo.assetNumber === asset.assetNumber);
-    const fullPhotos = assetPhotos.filter((photo) => photoDestinations(photo).includes("全景"));
-    if (fullPhotos.length !== 1) issues.push({ title: `${asset.assetNumber} ${asset.assetName}：全景`, detail: `${fullPhotos.length}枚／必須1枚` });
     for (const item of asset.items) {
       const itemPhotos = assetPhotos.filter((photo) => photoDestinations(photo).includes(item.folderName));
       if (itemPhotos.length > 4) issues.push({ title: `${asset.assetNumber}：${item.folderName}`, detail: `${itemPhotos.length}枚／最大4枚` });

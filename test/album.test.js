@@ -27,6 +27,11 @@ test("全景2枚は拒否する", () => {
   assert.throws(() => albumEntries(assets, [photo("1.jpg", "全景"), photo("2.jpg", "全景")]), /最大1枚/);
 });
 
+test("全景を選ばなくても確認項目の写真を配置できる", () => {
+  const entries = albumEntries(assets, [photo("item.jpg", "12001_01_1_損傷")]);
+  assert.deepEqual(entries.map(({ destinationType, slotIndex }) => [destinationType, slotIndex]), [["item", 0]]);
+});
+
 test("確認項目5枚は拒否する", () => {
   assert.throws(() => albumEntries(assets, Array.from({ length: 5 }, (_, index) => photo(`${index}.jpg`, "12001_01_1_損傷"))), /最大4枚/);
 });
