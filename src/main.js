@@ -1369,6 +1369,7 @@ function updateBulkControls() {
 function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = null } = {}) {
   const merged = assets.length > 0;
   assets = merged ? mergeWorkbookAssets(importedAssets) : importedAssets;
+  const retainedCount = assets.filter((asset) => asset.notInExcel).length;
   healthWorkbookFile = healthWorkbook;
   albumTemplateFile = null;
   albumInput.value = "";
@@ -1385,7 +1386,7 @@ function activateImportedAssets(importedAssets, sourceLabel, { healthWorkbook = 
     organizerImportMode === "health" ? "この健全度判定表と対になる写真帳様式を選択してください。" : "この読み込み方法では写真帳作成は利用できません。",
     "neutral",
   );
-  setStatus(excelStatus, `${assets.length}件を${sourceLabel}から読み込みました。`, "success");
+  setStatus(excelStatus, `${assets.length}件を表示中。${sourceLabel}から読み込みました。${retainedCount ? `前の作業から${retainedCount}件が残っています。別の作業なら「新しい作業を始める」を押してください。` : ""}`, retainedCount ? "error" : "success");
   updateAlbumReadiness();
   scheduleSessionSave();
 }
@@ -1708,6 +1709,8 @@ albumInput.addEventListener("change", async () => {
 });
 
 createFoldersButton.addEventListener("click", async () => {
+  const retainedCount = assets.filter((asset) => asset.notInExcel).length;
+  if (retainedCount && !window.confirm(`読み込んだ一覧にない資産が${retainedCount}件含まれています。これらもフォルダを作成しますか？別の作業なら「新しい作業を始める」を押してください。`)) return;
   createFoldersButton.disabled = true;
   setStatus(folderStatus, "保存先を選択してください。既存ファイルは上書きしません。", "working");
   try {
@@ -1958,8 +1961,8 @@ sessionName.addEventListener("input", () => {
 
 clearAutoSaveButton.addEventListener("click", async () => {
   const confirmed = window.confirm([
-    "このブラウザの自動保存データを削除します。",
-    "現在の画面も初期状態に戻ります。",
+    "新しい作業を始めますか？現在の画面と自動保存した作業を初期状態に戻します。",
+    "必要なら、先に「作業を引き継ぐ」の「保存」で作業ファイルを保存してください。",
     "引き継ぎファイル、元の写真、会社サーバーのファイルは削除されません。",
   ].join("\n"));
   if (!confirmed) return;

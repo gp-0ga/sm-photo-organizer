@@ -32,7 +32,10 @@
       <section id="excel-panel" class="panel" aria-labelledby="excel-heading">
         <div class="step-label">1</div>
         <div class="step-body">
-          <div class="panel-title-row"><h2 id="excel-heading">読み込み</h2></div>
+          <div class="panel-title-row">
+            <h2 id="excel-heading">読み込み</h2>
+            <button id="clear-auto-save" class="secondary" type="button">新しい作業を始める</button>
+          </div>
           <div class="import-group">
             <label class="organizer-import-mode" for="organizer-import-mode">
               <span>読み込むデータ</span>
@@ -107,7 +110,6 @@
           <span class="work-file-auto-save-icon" aria-hidden="true">✓</span>
           <div>
             <div id="session-status" class="session-status" role="status">作業は自動保存されています。保存日時：未保存</div>
-            <button id="clear-auto-save" class="work-file-delete-link" type="button">自動保存データを削除</button>
           </div>
         </div>
         <div class="work-file-group">
