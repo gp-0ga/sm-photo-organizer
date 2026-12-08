@@ -1961,9 +1961,9 @@ sessionName.addEventListener("input", () => {
 
 clearAutoSaveButton.addEventListener("click", async () => {
   const confirmed = window.confirm([
-    "新しい作業を始めますか？現在の画面と自動保存した作業を初期状態に戻します。",
-    "必要なら、先に「作業を引き継ぐ」の「保存」で作業ファイルを保存してください。",
-    "引き継ぎファイル、元の写真、会社サーバーのファイルは削除されません。",
+    "前の作業の自動保存データは消えます。新しい作業を始めてもよろしいですか？",
+    "前の作業が必要な場合は「キャンセル」を押し、先に「作業を引き継ぐ」の「保存」で作業ファイルを保存してください。写真を含む作業は、再開時に写真を選び直します。",
+    "元の写真や、すでに作成したフォルダは削除されません。",
   ].join("\n"));
   if (!confirmed) return;
   clearAutoSaveButton.disabled = true;
@@ -2004,8 +2004,8 @@ try {
 }
 
 exportWorkFileButton.addEventListener("click", async () => {
-  if (!assets.length || !photos.length) {
-    setSessionStatus("先にExcelと写真を読み込んでください。", "error");
+  if (!assets.length) {
+    setSessionStatus("先に撮影対象一覧を読み込んでください。", "error");
     return;
   }
   exportWorkFileButton.disabled = true;
