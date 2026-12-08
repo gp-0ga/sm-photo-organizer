@@ -185,7 +185,7 @@ main {
 .workspace-side .asset-number { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .workspace-side .asset-name { grid-column: 1 / -1; font-size: .82rem; }
 .workspace-side .item-list { columns: 1; padding-left: 1.5rem; font-size: .76rem; }
-.workspace-side .camera-panel { display: grid; }
+.workspace-side .camera-panel { display: none; }
 .workspace-side .camera-viewport { width: 100%; aspect-ratio: 4 / 3; }
 .workspace-side .camera-controls { grid-template-columns: 1fr 1fr; gap: .35rem; }
 .workspace-side .camera-controls .camera-shutter { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
@@ -489,7 +489,7 @@ button:disabled { border-color: #c7d0d6; color: #7b8790; background: #e7ecef; bo
   .workspace-pane.pane-collapsed { flex-basis: auto; opacity: 1; pointer-events: auto; margin-right: 0; }
   .workspace-side { position: static; max-height: none; height: auto; overflow: visible; margin-bottom: 1rem; }
   .pane-body { overflow: visible; }
-  .workspace-side .camera-panel { display: grid; }
+  .workspace-side .camera-panel { display: none; }
   .workspace-side .prep-summary-panel { display: grid; }
   .pane-toggle-rail { display: none !important; }
   .workspace-main { display: grid; gap: 1rem; height: auto; overflow: visible; }
