@@ -14,6 +14,8 @@ test("撮影対象一覧はNo.だけの行を読み飛ばし、空欄をフォ�
   assert.equal(assets[0].folderName, "本館_3階_会議室_壁");
   assert.equal(assets[1].folderName, "本館_会議室_天井");
   assert.equal(assets[1].assetNumber, "3");
+  assert.equal(assets[0].fields["施設名・棟名"], "本館");
+  assert.equal(assets[0].fields["階数"], "3階");
 });
 
 test("部位をサブフォルダへ分けると親は部屋名までになる", () => {

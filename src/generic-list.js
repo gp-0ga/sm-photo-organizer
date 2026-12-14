@@ -33,8 +33,9 @@ export function genericAssets(parsed, { displayColumns, folderColumns, subfolder
     const base = values.length ? values.map(sanitizeFolderSegment).join("_") : `対象_${assetNumber}`;
     const folderName = base;
     const assetName = selectedText(display).join(" / ") || `対象 ${assetNumber}`;
+    const fields = Object.fromEntries(columns.map(({ name, index }) => [name, String(row[index] ?? "").trim()]));
     return { assetNumber, assetName, folderName, items: [], generic: true,
-      genericBaseFolder: base, genericSubfolder: part ? sanitizeFolderSegment(part) : "" };
+      genericBaseFolder: base, genericSubfolder: part ? sanitizeFolderSegment(part) : "", fields };
   });
 }
 

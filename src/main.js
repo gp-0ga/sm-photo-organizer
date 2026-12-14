@@ -2,6 +2,7 @@ import "./compat.js";
 import "./styles.css";
 import { readAssetsFromAssetListWorkbook, readAssetsFromWorkbook, readGenericWorkbook, readInspectionWorkbooks } from "./excel.js";
 import { showGenericConfig } from "./generic-list.js";
+import { genericPhotoBookEntries } from "./generic-photo-book.js";
 import { createAssetFolders, exportOrganizedPhotos } from "./folders.js";
 import { matchInspectionAssets, OTHER_ASSET, OTHER_ASSET_NUMBER, photoDestinations } from "./domain.js";
 import { analyzePhotoFiles, compressToJpeg, jpegFileName, targetBytesFromKilobytes } from "./photos.js";
@@ -14,6 +15,8 @@ import { createPhotoWorkFile, defaultWorkName, readPhotoWorkFile, workFileName }
 import photoBookBat from "../scripts/写真帳作成.bat?raw";
 import photoBookRunner from "../scripts/photo-book-runner.ps1?raw";
 import photoBookBuilder from "../scripts/build-photo-album.ps1?raw";
+import genericPhotoBookBat from "../scripts/generic-photo-book.bat?raw";
+import genericPhotoBookScript from "../scripts/generic-photo-book.ps1?raw";
 
 const touchDevice = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
 if (touchDevice) {
@@ -113,6 +116,10 @@ const albumTemplateStatus = document.querySelector("#album-template-status");
 const albumStatus = document.querySelector("#album-status");
 const createAlbumButton = document.querySelector("#create-album");
 const exportAlbumKitButton = document.querySelector("#export-album-kit");
+const exportGenericAlbumButton = document.querySelector("#export-generic-album");
+const genericAlbumNote = document.querySelector("#generic-album-note");
+const healthAlbumNote = document.querySelector("#health-album-note");
+const localAlbumDirect = document.querySelector("#local-album-direct");
 const preflightDialog = document.querySelector("#preflight-dialog");
 const preflightList = document.querySelector("#preflight-list");
 const outputPreviewDialog = document.querySelector("#output-preview-dialog");
@@ -797,6 +804,23 @@ function moveDestinationOrder(direction, photoId) {
 function updateAlbumReadiness() {
   createAlbumButton.disabled = true;
   exportAlbumKitButton.disabled = true;
+  const genericMode = organizerImportMode === "generic" || organizerImportMode === "location";
+  exportGenericAlbumButton.hidden = !genericMode;
+  exportAlbumKitButton.hidden = genericMode;
+  genericAlbumNote.hidden = !genericMode;
+  healthAlbumNote.hidden = genericMode;
+  localAlbumDirect.hidden = genericMode;
+  exportGenericAlbumButton.disabled = true;
+  if (genericMode) {
+    try {
+      const entries = genericPhotoBookEntries(assets, photos);
+      exportGenericAlbumButton.disabled = entries.length === 0;
+      setStatus(albumStatus, entries.length ? `${entries.length}枚の写真を汎用写真帳へ貼り付ける準備ができました。` : "撮影対象一覧と写真を読み込んでください。", "neutral");
+    } catch (error) {
+      setStatus(albumStatus, error.message ?? String(error), "error");
+    }
+    return;
+  }
   if (organizerImportMode !== "health") {
     setStatus(albumStatus, "この読み込み方法では写真帳作成は利用できません。写真フォルダ出力は利用できます。", "neutral");
     return;
@@ -1246,9 +1270,9 @@ if (showAssetsTabButton) showAssetsTabButton.addEventListener("click", () => sel
 
 function syncAlbumWorkspaceAvailability() {
   if (!albumWorkspaceTab) return;
-  const available = organizerImportMode === "health";
+  const available = organizerImportMode !== "asset-list";
   albumWorkspaceTab.disabled = !available;
-  albumWorkspaceTab.title = available ? "" : "② 施設調査（SM市町村）を選択した場合に使用できます";
+  albumWorkspaceTab.title = available ? "" : "資産リストと点検表では写真帳を作成できません";
   if (!available && albumWorkspaceTab.classList.contains("active")) selectWorkspaceTab("photos");
 }
 
@@ -1916,6 +1940,37 @@ exportAlbumKitButton.addEventListener("click", async () => {
     setStatus(albumStatus, error.message ?? String(error), "error");
   } finally {
     updateAlbumReadiness();
+  }
+});
+
+exportGenericAlbumButton.addEventListener("click", async () => {
+  exportGenericAlbumButton.disabled = true;
+  try {
+    const selected = genericPhotoBookEntries(assets, photos);
+    if (!selected.length) throw new Error("写真帳へ貼り付ける写真がありません。");
+    const response = await fetch("./写真帳様式.xlsx");
+    if (!response.ok) throw new Error("写真帳の様式を読み込めませんでした。");
+    const entries = [
+      { path: "template.xlsx", blob: await response.blob() },
+      { path: "写真帳作成.bat", blob: new Blob([genericPhotoBookBat], { type: "text/plain" }) },
+      { path: "generic-photo-book.ps1", blob: new Blob(["\uFEFF", genericPhotoBookScript], { type: "text/plain;charset=utf-8" }) },
+    ];
+    const manifestPhotos = [];
+    for (let index = 0; index < selected.length; index += 1) {
+      const photo = selected[index];
+      const image = `${String(index + 1).padStart(4, "0")}.jpg`;
+      entries.push({ path: `photos/${image}`, blob: await compressToJpeg(photo.file, targetBytesFromKilobytes(photoTargetKb.value)) });
+      const { file, ...details } = photo;
+      manifestPhotos.push({ ...details, image, groupKey: JSON.stringify([photo.section, photo.building, photo.floor]) });
+      setStatus(albumStatus, `${index + 1}/${selected.length}枚の写真を準備中…`, "working");
+    }
+    entries.push({ path: "manifest.json", blob: new Blob([JSON.stringify({ photos: manifestPhotos })], { type: "application/json" }) });
+    downloadBlob(await createZip(entries), "汎用写真帳作成セット.zip");
+    setStatus(albumStatus, `${selected.length}枚の写真帳作成セットを保存しました。ZIPを展開し、Windowsで「写真帳作成.bat」を実行してください。`, "success");
+  } catch (error) {
+    setStatus(albumStatus, error.message ?? String(error), "error");
+  } finally {
+    exportGenericAlbumButton.disabled = false;
   }
 });
 

@@ -98,7 +98,7 @@
             <small>分類した写真をフォルダへ出力します。写真帳用の選択は不要です。</small>
           </button>
           <button class="workspace-tab" data-workspace-tab="album" type="button">
-            <strong>写真帳を作る（②のみ）</strong>
+            <strong>写真帳を作る</strong>
             <small>全景・採用写真を選び、写真帳作成セットを保存します。</small>
           </button>
         </div>
@@ -294,14 +294,16 @@
         <div class="step-body">
           <div class="section-heading-row">
             <div>
-              <h2 id="album-heading">写真帳を作る（② 施設調査（SM市町村）のみ）</h2>
-              <p>写真帳を作る場合だけ使用します。全景・採用写真を選び、写真の選択結果と実行用バッチをZIPで保存します。</p>
+              <h2 id="album-heading">写真帳を作る</h2>
+              <p>分類した写真を写真帳へ貼り付ける実行セットをZIPで保存します。</p>
             </div>
             <button id="export-album-kit" class="primary" disabled>写真帳作成セットを保存</button>
+            <button id="export-generic-album" class="primary" hidden disabled>汎用写真帳作成セットを保存</button>
           </div>
           <div id="album-status" class="status neutral" role="status">写真帳分類で採用写真を選んでください。</div>
-          <p class="caution-note">バッチ実行時に、写真帳Excel・元写真フォルダ・出力先を選択します。点検結果1・2はNo11の同じセルへ値だけを転記し、元のExcelと元写真は変更しません。</p>
-          <details class="local-album-direct">
+          <p id="generic-album-note" class="caution-note" hidden>汎用書式では、ZIPを展開してWindows版ExcelのあるPCで「写真帳作成.bat」を実行します。調査区分・棟・階ごとにシートを作成します。</p>
+          <p id="health-album-note" class="caution-note">バッチ実行時に、写真帳Excel・元写真フォルダ・出力先を選択します。点検結果1・2はNo11の同じセルへ値だけを転記し、元のExcelと元写真は変更しません。</p>
+          <details id="local-album-direct" class="local-album-direct">
             <summary>ローカル版で直接作成する場合</summary>
             <label class="file-picker">
               <span>写真帳様式を選択</span>
