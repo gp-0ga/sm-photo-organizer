@@ -1970,7 +1970,11 @@ exportGenericAlbumButton.addEventListener("click", async () => {
   } catch (error) {
     setStatus(albumStatus, error.message ?? String(error), "error");
   } finally {
-    exportGenericAlbumButton.disabled = false;
+    try {
+      exportGenericAlbumButton.disabled = genericPhotoBookEntries(assets, photos).length === 0;
+    } catch {
+      exportGenericAlbumButton.disabled = true;
+    }
   }
 });
 

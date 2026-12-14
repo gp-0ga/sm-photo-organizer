@@ -12,6 +12,9 @@ export function genericPhotoBookEntries(assets, photos) {
     if (!fields["調査区分"] || !fields["施設名・棟名"]) {
       throw new Error(`${asset.assetNumber}の「調査区分」と「施設名・棟名」を撮影対象一覧に入力してください。`);
     }
+    if (!/建築|電気|機械/.test(fields["調査区分"])) {
+      throw new Error(`${asset.assetNumber}の調査区分「${fields["調査区分"]}」に対応する写真帳様式がありません。建築・電気設備・機械設備から選んでください。`);
+    }
     entries.push({
       file: photo.file,
       assetNumber: asset.assetNumber,

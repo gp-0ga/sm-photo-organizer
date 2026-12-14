@@ -20,6 +20,11 @@ test("調査区分がない撮影対象は写真帳へ出力しない", () => {
   assert.throws(() => genericPhotoBookEntries(assets, [{ file: { name: "001.jpg" }, assetNumber: "1" }]), /調査区分/);
 });
 
+test("写真帳様式にない調査区分は事前に知らせる", () => {
+  const assets = [{ assetNumber: "1", assetName: "校舎", fields: { 調査区分: "造園", "施設名・棟名": "校舎" } }];
+  assert.throws(() => genericPhotoBookEntries(assets, [{ file: { name: "001.jpg" }, assetNumber: "1" }]), /対応する写真帳様式がありません/);
+});
+
 test("写真台帳の6枚ごとの説明欄を割り当てる", () => {
   assert.equal(photoBookSlot(0).captionCell, "D19");
   assert.equal(photoBookSlot(1).captionCell, "H19");
